@@ -246,6 +246,8 @@
   },
   {
     "id": "key-of-ae",
+    "weight_grams": 8.5,
+    "purity": 0.999,
     "title": "The Key of Ae",
     "category": "jewelry",
     "categoryLabel": "Artifact",

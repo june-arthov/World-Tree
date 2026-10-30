@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>View — Epinoia Horizon</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Inter:wght@300;400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#06040d;color:#e8e6f0;font-family:Inter,system-ui,sans-serif}
+  #stage{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  header{position:fixed;top:0;left:0;right:0;padding:1rem 1.4rem;display:flex;gap:1rem;align-items:baseline;pointer-events:none}
+  h1{font-family:'Cinzel Decorative',serif;font-size:1rem;margin:0;color:#facc15}
+  .meta{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.58rem;color:#8a87a0}
+  .badge{position:fixed;left:1.2rem;bottom:1.2rem;font-family:'JetBrains Mono',monospace;font-size:.58rem;color:#565270;
+    background:rgba(12,9,26,.8);border:1px solid rgba(250,204,21,.16);border-radius:999px;padding:.35rem .7rem}
+  #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:2rem;color:#f87171;font-family:'JetBrains Mono',monospace;font-size:.75rem}
+</style>
+<style>
+  /* embedded mode: the host page already supplies the frame, so drop ours */
+  body.embed header, body.embed .badge { display: none !important; }
+  body.embed { background: transparent; }
+</style>
+<script>
+  if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.className += ' embed-pending';
+  document.addEventListener('DOMContentLoaded', function () {
+    if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
+  });
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ovLayer" style="position:fixed;inset:0;pointer-events:none;z-index:2;display:none"><img id="ovImg" alt="" style="position:absolute;transform:translate(-50%,-50%)"></div>
+<header><h1 id="title">View</h1><span class="meta" id="meta">loading composition…</span></header>
+<div class="badge" id="badge">composed look</div>
+<div id="err"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const id = new URLSearchParams(location.search).get('id');
+const $ = (s) => document.querySelector(s);
+const fail = (m) => { const e = $('#err'); e.style.display = 'grid'; e.textContent = m; $('#meta').textContent = 'error'; };
+
+const TONE = {
+  aces: THREE.ACESFilmicToneMapping,
+  agx: THREE.AgXToneMapping,
+  neutral: THREE.NeutralToneMapping,
+  none: THREE.NoToneMapping
+};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+$('#stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 3000);
+camera.position.set(2.2, 1.35, 3.35);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.7;
+controls.enablePan = false;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.5, 1.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const key = new THREE.DirectionalLight(0xfff0d0, 1.15); key.position.set(2.2, 3.2, 2.6); scene.add(key);
+const fill = new THREE.DirectionalLight(0x7fa8ff, 0.45); fill.position.set(-2.6, 1.4, -1.8); scene.add(fill);
+
+const resize = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+
+const animated = [];
+const clock = new THREE.Clock();
+
+(async () => {
+  if (!id) return fail('no composition id in the URL');
+  const res = await fetch('/api/esp/scene?id=' + encodeURIComponent(id));
+  if (!res.ok) return fail('composition ' + id + ' not found');
+  const rec = await res.json();
+  const comp = rec.scene ? rec.scene.composition : rec.composition;
+  const view = comp.view || {};
+  const modelUrl = comp.model;
+  // the maker's overlay, drawn above the render exactly as authored
+  if (comp.overlay && comp.overlay.data_url) {
+    const ov = comp.overlay;
+    const lay = document.getElementById('ovLayer'), img = document.getElementById('ovImg');
+    lay.style.display = 'block';
+    img.src = ov.data_url;
+    img.style.left = (ov.x ?? 78) + '%';
+    img.style.top = (ov.y ?? 24) + '%';
+    img.style.width = (ov.size ?? 34) + '%';
+    img.style.opacity = ov.opacity ?? 0.85;
+  }
+
+  $('#title').textContent = comp.name || 'Composition';
+  $('#meta').textContent = (comp.by || 'composer') + ' · ' + ((comp.layers && comp.layers.scene && comp.layers.scene.objects) || comp.objects || []).length + ' objects';
+  if (!modelUrl) return fail('composition has no model');
+
+  // apply the authored look
+  renderer.toneMapping = TONE[view.tone] ?? THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = view.exposure ?? 1.05;
+  camera.fov = view.fov ?? 62;
+  camera.updateProjectionMatrix();
+  bloom.strength = view.bloom ?? 0.3;
+  bloom.threshold = view.threshold ?? 1.0;
+  controls.autoRotate = view.autoRotate !== false;
+  controls.autoRotateSpeed = view.rotateSpeed ?? 0.7;
+
+  new GLTFLoader().load(modelUrl, (gltf) => {
+    const root = gltf.scene;
+    const pivot = new THREE.Group();
+    pivot.add(root);
+    const box = new THREE.Box3().setFromObject(pivot);
+    const size = box.getSize(new THREE.Vector3());
+    const centre = box.getCenter(new THREE.Vector3());
+    const k = 1.9 / Math.max(size.x, size.y, size.z);
+    pivot.scale.setScalar(k);
+    pivot.position.set(-centre.x * k, -centre.y * k, -centre.z * k);
+    scene.add(pivot);
+
+    // per-node overrides, matched by uuid prefix or by name
+    const byId = new Map((comp.objects || []).map((o) => [o.id, o]));
+    const byName = new Map((comp.objects || []).map((o) => [o.name, o]));
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const ov = byId.get(o.uuid.slice(0, 8)) || byName.get(o.name);
+      o.visible = ov?.visible !== false;
+      if (!ov) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.filter(Boolean).forEach((m) => {
+        if (ov.color) m.color?.set(ov.color);
+        if (typeof ov.rough === 'number') m.roughness = ov.rough;
+        if (typeof ov.metal === 'number') m.metalness = ov.metal;
+        if (typeof ov.opac === 'number') { m.opacity = ov.opac; m.transparent = ov.opac < 1; }
+        if (ov.emis) m.emissive?.set(ov.emis);
+        if (typeof ov.emisI === 'number') m.emissiveIntensity = ov.emisI;
+      });
+      if (ov.anim?.k) animated.push({ obj: o, kind: ov.anim.k, s: ov.anim.s ?? 1, base: o.position.clone() });
+    });
+
+    $('#badge').textContent = 'composed look · ' + (view.tone || 'aces') + ' @ ' + (view.exposure ?? 1.05);
+    document.body.dataset.ready = '1';
+  }, undefined, (e) => fail('model failed: ' + (e?.message || e)));
+})();
+
+function tick() {
+  const t = clock.getElapsedTime();
+  for (const a of animated) {
+    if (a.kind === 'spin') a.obj.rotation.y = t * a.s;
+    else if (a.kind === 'bob') a.obj.position.y = a.base.y + Math.sin(t * a.s * 2) * 0.06;
+    else if (a.kind === 'pulse') {
+      const m = Array.isArray(a.obj.material) ? a.obj.material[0] : a.obj.material;
+      if (m?.emissive) m.emissiveIntensity = 1 + Math.sin(t * a.s * 3) * 0.8;
+    }
+  }
+  controls.update();
+  composer.render();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

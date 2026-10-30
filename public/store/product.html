@@ -34,7 +34,7 @@
       <a href="/store/creator.html" class="nav-link">🛠 makers</a>
       <a href="/vault/" class="nav-link">🏦 vault</a>
       <a href="/store/account.html" class="nav-link">🎫 account</a>
-    </nav>
+    <a href="/store/compose.html">⚒ compose</a></nav>
     <div class="header-actions">
       <button class="btn-cart" onclick="window.dreamballzStore.openCart()">
         <i class="fas fa-shield-halved" style="color:var(--cyan);"></i>
@@ -86,7 +86,7 @@
 </div>
 
 <footer style="position:relative;z-index:10;border-top:1px solid rgba(88,230,255,0.18);background:rgba(3,2,8,0.85);padding:30px 24px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--dim);">
-  <p>© 2026 DREAMBALLZ INC. ARTISAN ATELIER &amp; HARNESS VAULT.</p>
+  <p>© 2026 DREAMBALLZ INC. MAKERS &amp; HARNESS VAULT.</p>
 </footer>
 
 <script src="/assets/esp-client.js"></script>
@@ -159,6 +159,7 @@
           <div class="detail-price">$${currentProduct.price.toLocaleString()} <span style="font-size:13px;color:var(--dim);font-family:'JetBrains Mono',sans-serif;font-weight:400;">USD</span></div>
           <p class="detail-desc">${currentProduct.fullDesc || currentProduct.shortDesc}</p>
           <div id="prov-block"></div>
+          <div id="price-basis" style="margin-top:14px;font:11px 'JetBrains Mono',monospace;color:var(--dim);border-top:1px dotted var(--line);padding-top:10px">price basis · loading…</div>
 
           <h3 style="font-family:'JetBrains Mono',serif;font-size:14px;color:var(--gold);letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px;border-bottom:1px solid var(--line);padding-bottom:8px;">
             <i class="fas fa-list-check" style="color:var(--cyan);margin-right:6px;"></i> Technical &amp; Material Specifications
@@ -261,6 +262,165 @@
   } else {
     loadProduct();
   }
+</script>
+
+<script>
+/* the price basis: spot from two sources, floor from fine weight, ask from any live offer.
+   If the sources disagree, this says so instead of showing a number that cannot be supported. */
+(function () {
+  function fmt(c) { return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  async function fill() {
+    const host = document.getElementById('price-basis');
+    if (!host) return;
+    const params = new URLSearchParams(location.search);
+    const weight = Number(params.get('weight') || 0);
+    try {
+      const spot = await (await fetch('/api/esp/spot')).json();
+      if (!spot.ok) { host.innerHTML = '<span style="color:#d99a2b">price unavailable — ' + spot.reason + '</span>'; return; }
+      const parts = ['<span style="color:#7ec98a">spot ' + fmt(Math.round(spot.median * 100)) + '/ozt</span>',
+                     '<span>' + spot.observations.length + ' sources · ' + (spot.spread * 100).toFixed(2) + '% apart</span>'];
+      if (weight > 0) {
+        const f = await (await fetch('/api/esp/floor?weight_grams=' + weight)).json();
+        if (f.ok) parts.push('<span style="color:#c8a253">floor ' + fmt(f.floor_cents) + ' for ' + weight + 'g</span>');
+      }
+      const offers = await (await fetch('/api/esp/offers')).json();
+      const mine = (offers.offers || []).filter(function (o) { return o.phase === 'declining' && !o.below_floor; });
+      if (mine.length) {
+        const o = mine[mine.length - 1];
+        parts.push('<span style="color:#58e6ff">live ask ' + fmt(o.ask_cents) + '</span>');
+        if (o.floor_cents) {
+          const dist = ((o.ask_cents - o.floor_cents) / o.floor_cents * 100).toFixed(1);
+          parts.push('<span>' + dist + '% above floor</span>');
+        }
+      }
+      host.innerHTML = 'price basis · ' + parts.join(' · ');
+    } catch (e) { host.textContent = 'price basis unavailable'; }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
+})();
+</script>
+
+<script>
+/* If the listing carries a composition, the shop shows the composition — the same render the
+   buyer gets on the customer page, not a separate static viewer. One authored look, one render. */
+(function () {
+  function sceneId() {
+    const q = new URLSearchParams(location.search);
+    if (q.get('scene')) return q.get('scene');
+    const id = q.get('id');
+    if (!id) return null;
+    try {
+      const list = JSON.parse(localStorage.getItem('epinoia_custom_products_v3') || '[]');
+      const hit = list.find(function (p) { return p && (p.id === id || p.name === id); });
+      return hit && hit.scene ? hit.scene : null;
+    } catch (e) { return null; }
+  }
+  function swap() {
+    const scene = sceneId();
+    if (!scene) return;
+    const host = document.getElementById('main-viewer');
+    if (!host || host.tagName === 'IFRAME') return;
+    const f = document.createElement('iframe');
+    f.src = '/store/view.html?id=' + encodeURIComponent(scene) + '&embed=1';
+    f.title = 'composed view of this piece';
+    f.style.cssText = 'width:100%;height:520px;border:0;border-radius:4px;background:#05060e;display:block';
+    host.replaceWith(f);
+    try {
+      document.querySelectorAll('button').forEach(function (b) {
+        const t = (b.textContent || '').trim().toLowerCase();
+        if (t.indexOf('reset angle') !== -1 || t.indexOf('toggle spin') !== -1) b.remove();
+      });
+    } catch (e) {}
+
+    // structure, not string matching: the composed view is the only thing left in its zone
+    try {
+      const zone = f.parentElement;
+      if (zone) {
+        zone.setAttribute('data-composed', '1');
+        Array.from(zone.children).forEach(function (child) {
+          if (child !== f) child.style.display = 'none';
+        });
+      }
+    } catch (e) {}
+    // the static viewer's controls belonged to a viewer that is no longer here
+    try {
+      const zone = f.parentElement;
+      zone.querySelectorAll('button, .badge, .viewer-badge, .ar-note, span, div').forEach(function (el) {
+        const t = (el.textContent || '').trim().toLowerCase();
+        if (t === 'reset angle' || t === 'toggle spin' || t.indexOf('interactive 3d') === 0 ||
+            t.indexOf('ar available') !== -1 || t.indexOf('drag to rotate') !== -1 ||
+            t.indexOf('scroll to zoom') !== -1) {
+          const target = el.tagName === 'BUTTON' ? el : (el.closest('.viewer-badge, .badge') || el);
+          target.remove();
+        }
+      });
+    } catch (e) {}
+    const note = document.createElement('div');
+    note.style.cssText = 'font:10px "JetBrains Mono",monospace;color:#4a5b7a;margin-top:6px';
+    note.textContent = 'rendered from the maker’s composition · ' + scene;
+    f.insertAdjacentElement('afterend', note);
+  }
+  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(swap, 600);
+  else window.addEventListener('load', function () { setTimeout(swap, 600); });
+})();
+</script>
+
+<script>
+/* a price below the metal floor is not a bargain, it is an error — say so where the price is */
+(function () {
+  async function checkFloor() {
+    const q = new URLSearchParams(location.search);
+    const id = q.get('id');
+    let weight = Number(q.get('weight') || 0);
+    let price = null;
+    try {
+      const list = JSON.parse(localStorage.getItem('epinoia_custom_products_v3') || '[]');
+      const hit = list.find(function (p) { return p && p.id === id; });
+      if (hit) { price = Number(hit.price); weight = weight || Number(hit.weight_grams || 0); }
+    } catch (e) {}
+    const shown = document.querySelector('.detail-price') || document.querySelector('[class*="price"]');
+    if (!shown) return;
+    if (!price) {
+      const m = (shown.textContent || '').replace(/\s/g, '').match(/([0-9][0-9,]*\.?[0-9]*)/);
+      if (m) price = Number(m[1].replace(/,/g, ''));
+    }
+    const say = function (text, warn) {
+      const n = document.createElement('div');
+      n.className = 'floor-note';
+      n.style.cssText = 'margin-top:8px;font:10px "JetBrains Mono",monospace;line-height:1.6;padding:6px 8px;border:1px solid ' +
+        (warn ? '#d99a2b' : '#24405c') + ';color:' + (warn ? '#d99a2b' : '#7d8ca3');
+      n.textContent = text;
+      // appendChild on a real parent — 'afterend' throws when the anchor is <body> or detached
+      const root = document.getElementById('product-detail-root');
+      if (root && root.parentElement) root.parentElement.insertBefore(n, root.nextSibling);
+      else if (shown && shown.parentElement) shown.parentElement.appendChild(n);
+      else document.body.appendChild(n);
+    };
+    if (!price || !weight) {
+      say('floor check unavailable — this listing has no ' + (!weight ? 'weight' : 'price') +
+          ', so the metal floor cannot be computed', false);
+      return;
+    }
+    try {
+      const f = await (await fetch('/api/esp/floor?weight_grams=' + weight)).json();
+      if (!f.ok) return;
+      const floorUsd = f.floor_cents / 100;
+      const below = price < floorUsd;
+      say(below
+        ? 'price is below the metal floor: $' + price.toFixed(2) + ' vs $' + floorUsd.toFixed(2) + ' for ' + weight +
+          'g at the current spot — this listing predates the floor and would sell at a loss'
+        : 'metal floor $' + floorUsd.toFixed(2) + ' for ' + weight + 'g at the current spot', below);
+    } catch (e) {}
+  }
+  // the product renders after its data loads, so wait for the element instead of guessing at a delay
+  var tries = 0;
+  var timer = setInterval(function () {
+    tries++;
+    if (document.querySelector('.detail-price') || document.querySelector('[class*="price"]')) {
+      clearInterval(timer); checkFloor();
+    } else if (tries > 40) { clearInterval(timer); }
+  }, 250);
+})();
 </script>
 </body>
 </html>

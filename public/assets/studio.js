@@ -117,7 +117,7 @@ function productRecord(root) {
 	};
 }
 
-function bazaarPayload(root) {
+function listingPayload(root) {
 	return {
 		title: $('title').value.trim(),
 		description: $('shortDesc').value.trim(),
@@ -138,7 +138,7 @@ function show(title, text) {
  * Publish a composed product into the creator's own catalogue.
  *
  * The listing is signed with the browser-held creator key over its final contents, so changing the
- * price or the story afterwards breaks the signature — and the Atelier will say so. A static host
+ * price or the story afterwards breaks the signature — and the Vault will say so. A static host
  * cannot accept the GLB upload, so before claiming a 3D viewer this checks whether the model is
  * actually reachable; if it is not, the listing says poster-only instead of showing a broken stage.
  */
@@ -148,7 +148,7 @@ async function publish() {
 
   const acc = window.dreamballzAccount && window.dreamballzAccount.current();
   if (!acc) return state('sign in at the store first — a listing needs an owner', 'bad');
-  if (!acc.isCreator) return state('open the Atelier once to mint your key, then come back here', 'bad');
+  if (!acc.isCreator) return state('open the Vault once to mint your key, then come back here', 'bad');
 
   const rec = productRecord(root);
   if (vessel) {
@@ -209,7 +209,7 @@ async function download() {
 }
 
 async function copyPayload() {
-	const text = JSON.stringify(bazaarPayload($('btnJson').dataset.root), null, 2);
+	const text = JSON.stringify(listingPayload($('btnJson').dataset.root), null, 2);
 	show('Bazaar payload', text);
 	try {
 		await navigator.clipboard.writeText(text);
@@ -249,7 +249,7 @@ async function demo() {
 	if (!location.search.includes('demo')) return;
 	$('title').value = 'Solstice Crystal Talisman Pendant';
 	$('shortDesc').value = 'Hand-forged 925 silver pendant holding a raw double-terminated quartz crystal, bindrunes cut by hand.';
-	$('who').value = 'dreamballz Atelier';
+	$('who').value = 'dreamballz Vault';
 	$('what').value = 'Solstice Crystal Talisman Pendant, 925 sterling silver, raw quartz';
 	$('when').value = '2026-10-24';
 	$('why').value = 'a talisman for alignment at the turning of the season';

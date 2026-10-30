@@ -10,57 +10,77 @@
 <link href="https://fonts.googleapis.com/css2?family=JetBrains Mono+Decorative:wght@700;900&family=JetBrains Mono:wght@400;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
 <style>
-  :root{--gold:#58e6ff;--gold-dim:#a16207;--cyan:#22d3ee;--ink:#e8e6f0;--dim:#8a87a0;--bg:#07050f;--panel:rgba(15,11,32,.72);--line:rgba(88,230,255,.18)}
+  :root{--ink:#05060e;--panel:#0b1020;--line:#24405c;--text:#c9d1d9;--head:#eaf3ff;--dim:#7d8ca3;
+         --gold:#c8a253;--cyan:#58e6ff;--amber:#d99a2b;--ok:#7ec98a}
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#160f33 0%,#07050f 62%);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh}
-  header{display:flex;align-items:baseline;gap:1rem;padding:1.6rem 2rem .6rem;border-bottom:1px solid var(--line)}
-  header h1{font-family:'JetBrains Mono',serif;font-size:1.35rem;margin:0;color:var(--gold);letter-spacing:.02em}
-  header p{margin:0;color:var(--dim);font-size:.78rem}
-  header a{margin-left:auto;color:var(--cyan);text-decoration:none;font-size:.72rem;text-transform:uppercase;letter-spacing:.12em}
-  .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr);gap:1.4rem;padding:1.4rem 2rem 4rem;max-width:1320px;margin:0 auto}
+  body{margin:0;background:var(--ink);color:var(--text);font:13px 'JetBrains Mono',ui-monospace,monospace;
+        font-variant-numeric:tabular-nums;min-height:100vh}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+         padding:10px 18px;background:rgba(5,6,14,.95);border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--head)}
+  header p{margin:0;color:var(--dim);font-size:11px}
+  header nav{margin-left:auto;display:flex;gap:14px;font-size:11px}
+  header nav a{color:var(--cyan);text-decoration:none;border-bottom:1px solid #58e6ff33;padding-bottom:1px}
+  header nav a:hover{border-color:var(--cyan)}
+  .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:14px;padding:18px;
+        max-width:1280px;margin:0 auto}
   @media(max-width:900px){.wrap{grid-template-columns:1fr}}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.1rem}
-  .panel h2{font-family:JetBrains Mono,serif;font-size:.82rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:0 0 .9rem}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
-  .f{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.8rem}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px}
+  .panel h2{margin:0 0 12px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--head);font-weight:700}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .f{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
   .f.wide{grid-column:1/-1}
-  .f label{font-size:.62rem;text-transform:uppercase;letter-spacing:.14em;color:var(--dim)}
-  .f input,.f textarea,.f select{background:#0d1520;border:1px solid #24405c;border-radius:8px;padding:.5rem .6rem;color:var(--ink);font:inherit;font-size:.8rem}
-  .f textarea{resize:vertical;min-height:2.6rem}
-  .f input:focus,.f textarea:focus,.f select:focus{outline:none;border-color:var(--cyan)}
-  .hint{color:#5b5675;font-size:.6rem;letter-spacing:.02em}
-  .drop{border:1px dashed #2d2550;border-radius:10px;padding:.7rem;background:#0a0818;margin-bottom:.7rem}
-  .drop b{display:block;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:500;margin-bottom:.35rem}
-  .drop input{font-size:.68rem;color:var(--dim);width:100%}
-  .drop input[type=file]::file-selector-button{background:rgba(34,211,238,.10);color:var(--cyan);border:1px solid rgba(34,211,238,.35);border-radius:7px;padding:.28rem .6rem;margin-right:.6rem;font-family:JetBrains Mono,serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
-  .drop input[type=file]::file-selector-button:hover{background:rgba(34,211,238,.18)}
-  .drop em{font-style:normal;color:#4d4870;font-size:.6rem}
-  model-viewer{width:100%;height:230px;background:radial-gradient(circle at 50% 40%,#12102a,#07050f);border-radius:10px;border:1px solid #1d1836}
-  .prov{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--dim);display:flex;flex-direction:column;gap:.3rem;margin-top:.7rem}
-  .prov .row{display:flex;gap:.5rem;justify-content:space-between;border-bottom:1px dotted #1d1836;padding-bottom:.25rem}
-  .prov .k{color:#5b5675;text-transform:uppercase;letter-spacing:.08em}
+  .f label{font-size:9px;text-transform:uppercase;letter-spacing:.16em;color:var(--dim)}
+  .f input,.f textarea,.f select{background:#0d1520;border:1px solid var(--line);border-radius:3px;
+        padding:6px 8px;color:var(--head);font:11px 'JetBrains Mono',monospace}
+  .f textarea{resize:vertical;min-height:2.4rem}
+  .f input:focus,.f textarea:focus,.f select:focus{outline:none;border-color:#58e6ff88}
+  .hint{color:#4a5b7a;font-size:9px}
+  .drop{border:1px dashed var(--line);border-radius:3px;padding:8px;background:#080c16;margin-bottom:9px}
+  .drop b{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+          font-weight:500;margin-bottom:5px}
+  .drop input{font-size:10px;color:var(--dim);width:100%}
+  .drop input[type=file]::file-selector-button{background:#0d1520;color:var(--cyan);border:1px solid var(--line);
+          border-radius:3px;padding:3px 8px;margin-right:8px;font:10px 'JetBrains Mono',monospace;cursor:pointer}
+  .drop em{font-style:normal;color:#4a5b7a;font-size:9px}
+  model-viewer{width:100%;height:240px;background:#080c16;border-radius:3px;border:1px solid var(--line)}
+  .prov{font-size:10px;color:var(--dim);display:flex;flex-direction:column;gap:4px;margin-top:10px}
+  .prov .row{display:flex;gap:8px;justify-content:space-between;border-bottom:1px dotted #1b2f45;padding-bottom:3px}
+  .prov .k{color:#4a5b7a;text-transform:uppercase;letter-spacing:.1em}
   .prov .v{color:var(--cyan);word-break:break-all;text-align:right}
   .prov .v.root{color:var(--gold)}
-  .acts{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
-  button{cursor:pointer;font-family:JetBrains Mono,serif;font-weight:700;font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;border-radius:9px;padding:.62rem 1rem;border:1px solid var(--line);background:rgba(88,230,255,.08);color:var(--gold)}
-  button.primary{background:linear-gradient(180deg,#58e6ff,#ca9a12);color:#1a1405;border-color:#58e6ff}
-  button:disabled{opacity:.4;cursor:not-allowed}
-  button.primary:disabled{background:#191527;color:#4d4870;border-color:#24405c;opacity:1}
-  .state{font-family:'JetBrains Mono',monospace;font-size:.62rem;margin-top:.7rem;min-height:1em}
-  .state.ok{color:#4ade80}.state.bad{color:#f87171}
-  .count{float:right;font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--cyan);letter-spacing:0}
-  dialog{background:#0d1520;border:1px solid var(--line);border-radius:12px;color:var(--ink);max-width:760px;width:92%}
-  dialog::backdrop{background:rgba(3,2,8,.8)}
-  pre{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:#b9b3d4;background:#070510;padding:.8rem;border-radius:8px;overflow:auto;max-height:52vh}
-  .note{font-size:.68rem;color:var(--dim);line-height:1.5;margin:.6rem 0 0}
-  .note b{color:var(--gold);font-weight:600}
+  .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{cursor:pointer;font:10px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.12em;
+         border-radius:3px;padding:7px 11px;border:1px solid var(--line);background:#0d1520;color:var(--head)}
+  button:hover{border-color:#58e6ff77;color:var(--cyan)}
+  button.primary{background:var(--gold);color:#12100a;border-color:#d8b979;font-weight:700}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary:disabled{background:#161c28;color:#4a5b7a;border-color:var(--line);opacity:1}
+  .state{font-size:10px;margin-top:8px;min-height:1em}
+  .state.ok{color:var(--ok)}.state.bad{color:#fca5a5}
+  .count{float:right;color:var(--cyan);letter-spacing:0;font-size:10px;font-weight:400}
+  dialog{background:#0b1020;border:1px solid var(--line);border-radius:3px;color:var(--text);max-width:760px;width:92%}
+  dialog::backdrop{background:rgba(3,4,10,.85)}
+  pre{font-size:10px;color:#8fb8d8;background:#080c16;padding:10px;border-radius:3px;overflow:auto;max-height:52vh;
+      border:1px solid var(--line)}
+  .note{font-size:10px;color:var(--dim);line-height:1.7;margin:8px 0 0}
+  .note b{color:var(--head);font-weight:600}
 </style>
+<div style="position:fixed;inset:0;z-index:9999;background:#05060e;color:#c9d1d9;font:13px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center">
+  <div style="max-width:46ch;border:1px solid #24405c;padding:18px 20px;background:#0b1020">
+    <b style="color:#eaf3ff">the studio is now part of the composer.</b><br><br>
+    composing the scene, the six tributaries and the listing happen in one place now.<br><br>
+    <a href="/store/compose.html" style="color:#58e6ff">→ open the composer</a>
+    <noscript><a href="/store/compose.html">/store/compose.html</a></noscript>
+  </div>
+</div>
+<meta http-equiv="refresh" content="0;url=/store/compose.html">
 </head>
 <body>
 <header>
   <h1>Vault Composer</h1>
   <p>compose a relic · six tributaries · root computed in your browser</p>
-  <a href="/store/">← vault</a>
+  <nav><a href="/store/">🏯 dreamballz</a><a href="/store/">🏺 inventory</a><a href="/vault/">🏦 vault</a><a href="/vault/activity/">⛓ activity</a><a href="/store/account.html">🎫 account</a><a href="/store/compose.html">⚒ compose</a></nav>
 </header>
 
 <div class="wrap">
@@ -105,14 +125,17 @@
     </div>
 
     <div class="acts">
-      <button class="primary" id="btnPublish" disabled>Publish to my atelier</button>
+      <button class="primary" id="btnPublish" disabled>Publish to the vault</button>
       <button id="btnJson" disabled>Download product JSON</button>
-      <button id="btnPayload" disabled>Copy bazaar payload</button>
+      <button id="btnPayload" disabled>Copy listing payload</button>
     </div>
     <div class="state" id="state"></div>
-    <p class="note"><b>Nothing leaves this page.</b> The root is computed locally with WebCrypto, so the
-    maker can see the identity of the object before anyone else does. Upload the .glb to the Bazaar
-    Studio to host it, then paste the returned URL — or commit it to <code>assets/models/</code>.</p>
+    <p class="note"><b>The root never leaves this page.</b> It is computed locally with WebCrypto, so the
+    maker can see the identity of the object before anyone else does. Upload the .glb to the store
+    Studio to host it, then paste the returned URL — or commit it to <code>assets/models/</code>.<br>
+    <b>Publishing is not private:</b> it signs the listing with your account key and appends a
+    <code>LISTING_PUBLISHED</code> event to the chain, so the sale can be attributed. The root is yours;
+    the assertion that it exists is public.</p>
   </aside>
 </div>
 

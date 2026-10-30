@@ -34,7 +34,7 @@
       <a href="/store/creator.html" class="nav-link">🛠 makers</a>
       <a href="/vault/" class="nav-link">🏦 vault</a>
       <a href="/store/account.html" class="nav-link">🎫 account</a>
-    </nav>
+    <a href="/store/compose.html">⚒ compose</a></nav>
   </div>
 </header>
 
@@ -361,7 +361,7 @@
     const blob = new Blob([data], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `dreamballz-vault-catalog-${Date.now()}.json`;
+    a.download = `epinoia-vault-catalog-${Date.now()}.json`;
     a.click();
   }
 

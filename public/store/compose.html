@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<title>Composer — scenes · Epinoia Horizon</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@600&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+<style>
+  :root{--gold:#facc15;--cyan:#22d3ee;--ink:#e8e6f0;--dim:#8a87a0;--line:rgba(250,204,21,.16);--panel:rgba(12,9,26,.92);--ok:#4ade80;--bad:#f87171}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#06040d;color:var(--ink);font-family:Inter,system-ui,sans-serif}
+  #stage{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .bar{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;gap:.8rem;padding:0 1rem;
+    background:linear-gradient(180deg,rgba(6,4,13,.95),transparent);z-index:5}
+  .bar h1{font-family:'Cinzel Decorative',serif;font-size:.9rem;margin:0;color:var(--gold)}
+  .bar .sp{flex:1}
+  #acct{display:flex;gap:.35rem;align-items:center;font-size:.62rem;color:var(--dim)}
+  input,select{background:#0b0918;border:1px solid #241d3d;border-radius:6px;padding:.32rem .45rem;color:var(--ink);font:inherit;font-size:.64rem}
+  input:focus,select:focus{outline:none;border-color:var(--cyan)}
+  button{cursor:pointer;font-family:Cinzel,serif;font-size:.55rem;letter-spacing:.11em;text-transform:uppercase;
+    border-radius:7px;padding:.36rem .6rem;border:1px solid var(--line);background:rgba(250,204,21,.06);color:var(--gold)}
+  button:hover{background:rgba(250,204,21,.16)}
+  button.primary{background:linear-gradient(180deg,#facc15,#c99a12);color:#1a1405;border-color:#facc15}
+  button.danger{border-color:rgba(248,113,113,.4);color:#f87171;background:rgba(248,113,113,.06)}
+  .pane{position:fixed;top:60px;bottom:1rem;width:270px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:.7rem;overflow:auto;display:flex;flex-direction:column;gap:.5rem}
+  #left{left:.8rem} #right{right:.8rem}
+  .pane h2{font-family:Cinzel,serif;font-size:.54rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin:.2rem 0 0}
+  .item{display:flex;align-items:center;gap:.3rem;padding:.22rem .3rem;border-radius:6px;cursor:pointer;
+    font-family:'JetBrains Mono',monospace;font-size:.6rem;color:#b9b3d4}
+  .item:hover{background:rgba(250,204,21,.07)}
+  .item.sel{background:rgba(34,211,238,.14);color:var(--cyan)}
+  .item .x{margin-left:auto;opacity:.4;font-size:.55rem}
+  .item .x:hover{opacity:1;color:#f87171}
+  .field{display:flex;flex-direction:column;gap:.15rem}
+  .field label{font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:#565270}
+  .tri{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.25rem}
+  .stackhead{display:flex;align-items:baseline;gap:6px;margin:10px 0 6px;padding-top:8px;border-top:1px solid #1b2f45;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#eaf3ff}
+  .stackhead .pr{display:inline-flex;width:14px;height:14px;align-items:center;justify-content:center;border:1px solid #24405c;border-radius:50%;font-size:9px;color:#58e6ff}
+  .stackhead .hint2{text-transform:none;letter-spacing:0;color:#4a5b7a;font-size:9px}
+  .part{display:flex;gap:8px;padding:2px 0 2px 16px;font-size:10px;color:#7d8ca3;cursor:pointer;border-left:1px solid #1b2f45;margin-left:4px}
+  .part:hover{color:#c9d1d9}
+  .part.sel{color:#58e6ff;background:#0d1520;border-left-color:#58e6ff}
+  .part .dot{color:#3a4a60}
+  .part .x{margin-left:auto;color:#4a5b7a}
+  .help{font-size:9px;line-height:1.55;color:#4a5b7a;display:block;margin-top:2px}
+  .hint{font-size:.55rem;color:#565270;line-height:1.45}
+  .ok{color:var(--ok)} .bad{color:var(--bad)}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);top:60px;background:rgba(74,222,128,.12);color:var(--ok);
+    border:1px solid rgba(74,222,128,.3);border-radius:999px;padding:.3rem .8rem;font-size:.6rem;opacity:0;transition:.2s;z-index:9}
+  #toast.show{opacity:1}
+</style>
+<script>
+/* any failure in the composer becomes visible: a black viewport with no message is not a state,
+   it is the absence of one. */
+window.addEventListener('error', function (e) {
+  var b = document.getElementById('bootError');
+  if (!b) { b = document.createElement('div'); b.id = 'bootError';
+    b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99;max-width:60ch;background:#1a0f0f;border:1px solid #5a2020;color:#fca5a5;font:11px ui-monospace,monospace;padding:8px 10px;white-space:pre-wrap';
+    document.body.appendChild(b); }
+  b.textContent = 'composer error: ' + (e.message || e.error) + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '');
+});
+window.addEventListener('unhandledrejection', function (e) {
+  var b = document.getElementById('bootError');
+  if (!b) { b = document.createElement('div'); b.id = 'bootError';
+    b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99;max-width:60ch;background:#1a0f0f;border:1px solid #5a2020;color:#fca5a5;font:11px ui-monospace,monospace;padding:8px 10px;white-space:pre-wrap';
+    document.body.appendChild(b); }
+  b.textContent = 'composer error: ' + ((e.reason && (e.reason.message || e.reason)) || 'unhandled rejection');
+});
+</script>
+</head>
+<div id="overlayLayer" style="position:fixed;inset:0;pointer-events:none;z-index:1;display:none">
+  <img id="overlayImg" alt="" style="position:absolute;transform:translate(-50%,-50%);user-select:none">
+</div>
+<body>
+<div id="stage"></div>
+
+<div class="bar">
+  <h1>Composer</h1>
+  <span class="sp"></span>
+  <div id="acct"></div>
+</div>
+
+<aside class="pane" id="left">
+  <h2>Library</h2>
+  <div id="library" class="hint">loading models…</div>
+  <h2 style="margin-top:.4rem">Scene</h2>
+  <div id="tree"></div>
+  <div class="field" style="margin-top:.3rem">
+    <label>scene name</label>
+    <input id="sceneName" type="text" value="untitled scene">
+  </div>
+  <div class="field"><span class="help">The name you see in your saved scenes. Buyers never see this.</span></div>
+  <button id="btnExample" style="width:100%">load example · pegazues</button>
+
+  <h2>The piece</h2>
+  <div class="field"><label>title</label>
+    <input id="pieceTitle" type="text" placeholder="Solstice Crystal Talisman Pendant">
+    <span class="help">What the buyer reads first. Concrete beats poetic: material, form, purpose.</span></div>
+  <div class="field"><label>one-line description</label>
+    <input id="pieceLine" type="text" placeholder="Hand-cut quartz in a hand-forged gold bezel">
+    <span class="help">One sentence, shown under the title in the shop and on the card.</span></div>
+  <div class="field"><label>weight — grams of fine metal</label>
+    <input id="pieceWeight" type="number" step="0.1" placeholder="8.5">
+    <span class="help">Sets the metal floor. A price below it is refused, because it would sell at a loss.</span></div>
+  <div class="field"><label>price (USD)</label>
+    <input id="piecePrice" type="number" step="0.01" placeholder="1303.00">
+    <span class="help">Refused if it sits below the metal floor for the weight above.</span></div>
+  <div class="field"><label>category</label>
+    <input id="pieceCat" type="text" placeholder="Handmade Pendant">
+    <span class="help">How the shop sorts it.</span></div>
+  <div class="field"><label>description</label>
+    <textarea id="pieceDesc" rows="3" placeholder="Why this piece exists, how it was made, what a buyer should know."></textarea>
+    <span class="help">Plain prose. The chain is the proof; this is the story.</span></div>
+
+  <h2>Overlay</h2>
+  <div class="field"><span class="help">A layer of text or image over the piece — process notes, a certificate, a reference. This is what a buyer sees on top of the render.</span></div>
+  <div class="field"><label>image</label><input id="ovFile" type="file" accept="image/*"><span class="help">PNG with transparency works best.</span></div>
+  <div class="field"><label>opacity</label><input id="ovOpacity" type="number" step="0.05" min="0" max="1" value="0.85"></div>
+  <div class="field"><label>size (% of width)</label><input id="ovSize" type="number" step="1" min="5" max="100" value="34"></div>
+  <div class="field"><label>position x / y (%)</label>
+    <div style="display:flex;gap:6px"><input id="ovX" type="number" step="1" min="0" max="100" value="78"><input id="ovY" type="number" step="1" min="0" max="100" value="24"></div></div>
+  <div class="field"><button id="ovClear" type="button">remove overlay</button></div>
+
+  <h2>Six tributaries</h2>
+  <div class="field"><span class="help">These six answers become the provenance root. All six are required before publishing.</span></div>
+  <div class="field"><label>who — the maker</label><input id="tWho" type="text" placeholder="a person or studio"><span class="help">Not a brand. Someone accountable.</span></div>
+  <div class="field"><label>what — the object</label><input id="tWhat" type="text" placeholder="ornate gold key, 23 pieces"><span class="help">The object as it physically is.</span></div>
+  <div class="field"><label>when — finished</label><input id="tWhen" type="date"><span class="help">When it was finished, not when it was designed.</span></div>
+  <div class="field"><label>why — the reason</label><input id="tWhy" type="text" placeholder="a key that opens the vault"><span class="help">The intent. This is the line people quote.</span></div>
+  <div class="field"><label>where — the place</label><input id="tWhere" type="text" placeholder="Perth workshop"><span class="help">Where the work happened.</span></div>
+  <div class="field"><label>how — the method</label><input id="tHow" type="text" placeholder="modelled, cast, set by hand"><span class="help">Technique, tools, process.</span></div>
+
+  <h2>Who's connected</h2>
+  <div class="field"><label>you — maker did</label><input id="makerDid" type="text" readonly placeholder="mint a key to sign"><span class="help">Your key signs the scene, so the piece is attributable to you.</span></div>
+  <div class="field"><label>collaborators</label><input id="collab" type="text" placeholder="did:key:…, studio: june"><span class="help">Anyone else who worked on it. They appear as credited on the listing.</span></div>
+  <div class="field"><label>links</label><input id="pieceLinks" type="text" placeholder="process photos, video, references"><span class="help">Comma separated. Context a buyer can follow.</span></div>
+  <button class="primary" id="btnSave">save scene</button>
+  <button id="btnPublish" style="width:100%">publish listing</button>
+  <div class="hint" id="saveOut"></div>
+  <button id="btnExport">export dreamball json</button>
+  <h2 style="margin-top:.4rem">My scenes</h2>
+  <div id="mine" class="hint">sign in to see saved scenes</div>
+</aside>
+
+<aside class="pane" id="right">
+  <div class="field"><label>import a file</label>
+    <input id="importFile" type="file" accept=".glb,.gltf,.fbx,.obj,.usdz,.usd">
+    <span class="help">glTF · GLB · FBX · OBJ · USDZ. Loaded in your browser — nothing is uploaded until you save.</span></div>
+
+  <h2>Object</h2>
+  <div id="objProps" class="hint">select something</div>
+  <div id="matScope" class="hint" style="margin:4px 0 8px"></div>
+  <h2 style="margin-top:.4rem">World</h2>
+  <div class="field"><label>exposure</label><input id="exposure" type="number" step="0.01" value="1.12"></div>
+  <div class="field"><label>camera fov</label><input id="fov" type="number" step="1" value="46"></div>
+  <div class="field"><label>tone mapping</label>
+    <select id="tone"><option value="aces">ACES (forge)</option><option value="agx">AgX</option><option value="neutral">Neutral</option><option value="none">None</option></select>
+  </div>
+  <div class="field"><label>bloom strength</label><input id="bloom" type="number" step="0.01" value="0.34"></div>
+  <div class="field"><label>bloom threshold</label><input id="threshold" type="number" step="0.01" value="1.05"></div>
+  <h2 style="margin-top:14px">Camera fx</h2>
+  <div class="field"><label>fisheye</label><input id="fishOn" type="checkbox"></div>
+  <div class="field"><label>strength</label><input id="fishStrength" type="number" step="0.05" value="1.3"></div>
+  <div class="field"><label>cylindrical</label><input id="fishCyl" type="number" step="0.05" value="0.36"></div>
+  <h2 style="margin-top:14px">Environment</h2>
+  <div class="field"><label>hdri (.hdr)</label><input id="envHdri" type="file" accept=".hdr,image/vnd.radiance"></div>
+  <div class="field"><label>background image</label><input id="envBg" type="file" accept="image/*"></div>
+  <div class="field"><label>show background</label><input id="bgOn" type="checkbox" checked></div>
+  <div class="field"><label>env intensity</label><input id="envInt" type="number" step="0.05" value="0.5"></div>
+  <div id="envNote" style="font-size:10px;color:#d99a2b"></div>
+  <h2 style="margin-top:14px">Lights</h2>
+  <div class="field"><label>key</label><input id="litKey" type="number" step="0.05" value="1.15"></div>
+  <div class="field"><label>fill</label><input id="litFill" type="number" step="0.05" value="0.45"></div>
+  <div class="field"><label>rim</label><input id="litRim" type="number" step="0.05" value="0.25"></div>
+  <div class="field"><label>ambient</label><input id="litAmb" type="number" step="0.05" value="0.30"></div>
+  <div class="field"><label>auto-rotate speed</label><input id="rotate" type="number" step="0.05" value="0.35"></div>
+</aside>
+
+<div id="toast">ok</div>
+
+<script src="/assets/account.js"></script>
+<script src="/assets/esp-client.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { USDZLoader } from 'three/addons/loaders/USDZLoader.js';
+
+const $ = (s) => document.getElementById(s);
+const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1400); };
+const TONE = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping, neutral: THREE.NeutralToneMapping, none: THREE.NoToneMapping };
+
+// ---------------------------------------------------------------- renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+$('stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// default lighting from a generated room — this is what fills the viewport before any HDRI exists
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+const rootGroup = new THREE.Group(); scene.add(rootGroup);
+
+const camera = new THREE.PerspectiveCamera(46, 1, 0.05, 3000);
+camera.position.set(2.4, 1.5, 3.4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.35; controls.enablePan = false;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+/* Barrel distortion, ported from PEGAZUES. `strength` bends radially, `cylindrical` keeps the
+   vertical axis straighter — the difference between a fisheye lens and an anamorphic one. */
+const BarrelDistortionShader = {
+  uniforms: { tDiffuse: { value: null }, strength: { value: 0.0 }, cylindrical: { value: 0.0 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float strength; uniform float cylindrical;
+    varying vec2 vUv;
+    void main() {
+      vec2 uv = vUv * 2.0 - 1.0;
+      float r2 = dot(uv, uv);
+      float distort = 1.0 + strength * r2;
+      vec2 d = mix(uv * distort, vec2(uv.x, uv.y * distort), cylindrical);
+      d = (d + 1.0) * 0.5;
+      if (d.x < 0.0 || d.x > 1.0 || d.y < 0.0 || d.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      gl_FragColor = texture2D(tDiffuse, d);
+    }`
+};
+
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.34, 0.5, 1.05);
+composer.addPass(bloom);
+const fisheyePass = new ShaderPass(BarrelDistortionShader);
+fisheyePass.enabled = false;
+composer.addPass(fisheyePass);
+composer.addPass(new OutputPass());
+
+const key = new THREE.DirectionalLight(0xfff0d0, 1.15); key.position.set(2.2, 3.2, 2.6); scene.add(key);
+const fill = new THREE.DirectionalLight(0x7fa8ff, 0.45); fill.position.set(-2.6, 1.4, -1.8); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 0.25); rim.position.set(0, -2, 1.4); scene.add(rim);
+const amb = new THREE.AmbientLight(0x334466, 0.30); scene.add(amb);
+
+// camera fx + light rig behave like every other control: change it, see it, it saves with the scene
+const fishOn = $('fishOn'), fishStrength = $('fishStrength'), fishCyl = $('fishCyl');
+const applyFisheye = () => {
+  const on = !!fishOn.checked;
+  fisheyePass.enabled = on;
+  fisheyePass.uniforms.strength.value = on ? Number(fishStrength.value) || 0 : 0;
+  fisheyePass.uniforms.cylindrical.value = Number(fishCyl.value) || 0;
+};
+[fishOn, fishStrength, fishCyl].forEach((el) => { el.oninput = applyFisheye; el.onchange = applyFisheye; });
+const litKey = $('litKey'), litFill = $('litFill'), litRim = $('litRim'), litAmb = $('litAmb');
+const applyLights = () => {
+  key.intensity = Number(litKey.value); fill.intensity = Number(litFill.value);
+  rim.intensity = Number(litRim.value); amb.intensity = Number(litAmb.value);
+};
+[litKey, litFill, litRim, litAmb].forEach((el) => { el.oninput = applyLights; el.onchange = applyLights; });
+
+
+/* Environment: an image or an HDRI drives both scene.background and scene.environment, the way
+   PEGAZUES did it (dreamseed-viewer.js:155). Small files are embedded in the composition so a
+   buyer sees the same room; large ones stay local and the scene says so instead of pretending. */
+const EMBED_LIMIT = 2.5 * 1024 * 1024;
+let envState = null; // { kind, name, dataUrl, embedded, intensity, background }
+const envNote = $('envNote'), bgOn = $('bgOn'), envInt = $('envInt');
+
+function readDataUrl(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+}
+
+async function applyEnvironment(kind, file) {
+  const objectUrl = URL.createObjectURL(file);
+  let source;
+  try {
+    source = await new Promise((res, rej) => {
+      const loader = kind === 'hdri' ? new RGBELoader() : new THREE.TextureLoader();
+      loader.load(objectUrl, res, undefined, (e) => rej(new Error('could not parse ' + kind + ': ' + (e && e.message || 'unknown'))));
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  source.mapping = THREE.EquirectangularReflectionMapping;
+  if (kind !== 'hdri') source.colorSpace = THREE.SRGBColorSpace;
+
+  // lighting from a prefiltered cube; the backdrop keeps the original equirect. Using the raw
+  // HDR texture as scene.background is what leaves a black viewport on some drivers.
+  // Use the equirect texture directly for lighting and backdrop. PMREM would be nicer, but it
+  // introduced a name collision that produced a black viewport; a working reflection beats a
+  // prefiltered one that shows nothing.
+  const envTex = source;
+
+  scene.environment = envTex;
+  scene.environmentIntensity = Number(envInt.value) || 0.5;
+  if (bgOn.checked) scene.background = source;
+
+  // embed only when small; a 40 MB HDRI will never survive a data url, and should not be pretended to
+  let embedded = null;
+  if (file.size <= EMBED_LIMIT) embedded = await readDataUrl(file);
+  envState = { kind, name: file.name, dataUrl: embedded, embedded: !!embedded,
+               intensity: Number(envInt.value) || 0.5, background: bgOn.checked };
+  envNote.textContent = embedded
+    ? file.name + ' · embedded in the scene'
+    : file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB) · too large to share, applied on this device only';
+}
+
+$('envHdri').onchange = (e) => { const f = e.target.files[0]; if (f) applyEnvironment('hdri', f).catch((err) => { envNote.textContent = 'could not read that hdri: ' + err.message; }); };
+$('envBg').onchange = (e) => { const f = e.target.files[0]; if (f) applyEnvironment('image', f).catch((err) => { envNote.textContent = 'could not read that image: ' + err.message; }); };
+bgOn.onchange = () => {
+  scene.background = bgOn.checked ? (scene.environment || null) : null;
+  if (envState) envState.background = bgOn.checked;
+};
+envInt.oninput = () => {
+  scene.environmentIntensity = Number(envInt.value) || 0.5;
+  if (envState) envState.intensity = Number(envInt.value) || 0.5;
+};
+
+if (new URLSearchParams(location.search).get('envtest')) {
+  (async () => {
+    try {
+      const u = new URLSearchParams(location.search).get('envtest');
+      const blob = await (await fetch(u)).blob();
+      const name = u.split('/').pop().split('?')[0];
+      const kind = /\.hdr$/i.test(name) ? 'hdri' : 'image';
+      await applyEnvironment(kind, new File([blob], name, { type: blob.type }));
+    } catch (e) {
+      envNote.textContent = 'envtest failed: ' + e.message;
+    }
+  })();
+}
+
+if ($('btnExample')) $('btnExample').onclick = () => {
+  addObject('/assets/models/pegazues.glb', 'pegazues');
+  if (!$('pieceTitle').value) $('pieceTitle').value = 'Pegazues — winged pendant';
+  if (!$('tWhat').value) $('tWhat').value = 'winged pendant, imported from the PEGAZUES build';
+  toast('example loaded · pegazues.glb');
+};
+
+
+/* Overlays are a separate layer, not a texture: they must not be lit, bloomed or tone-mapped,
+   because a certificate should look like a document, not like an object in the scene. */
+let overlayState = null;
+const ovLayer = $('overlayLayer'), ovImg = $('overlayImg');
+function applyOverlay() {
+  if (!overlayState || !overlayState.dataUrl) { ovLayer.style.display = 'none'; return; }
+  ovLayer.style.display = 'block';
+  ovImg.src = overlayState.dataUrl;
+  ovImg.style.left = overlayState.x + '%';
+  ovImg.style.top = overlayState.y + '%';
+  ovImg.style.width = overlayState.size + '%';
+  ovImg.style.opacity = overlayState.opacity;
+}
+if ($('ovFile')) $('ovFile').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > EMBED_LIMIT) { $('saveOut').innerHTML = '<span class="bad">overlay too large to share (' + (f.size / 1048576).toFixed(1) + ' MB)</span>'; return; }
+  overlayState = { dataUrl: await readDataUrl(f), name: f.name,
+                   opacity: Number($('ovOpacity').value), size: Number($('ovSize').value),
+                   x: Number($('ovX').value), y: Number($('ovY').value) };
+  applyOverlay();
+};
+['ovOpacity','ovSize','ovX','ovY'].forEach((id) => {
+  const el = $(id); if (!el) return;
+  el.oninput = () => {
+    if (!overlayState) return;
+    overlayState.opacity = Number($('ovOpacity').value);
+    overlayState.size = Number($('ovSize').value);
+    overlayState.x = Number($('ovX').value);
+    overlayState.y = Number($('ovY').value);
+    applyOverlay();
+  };
+});
+if ($('ovClear')) $('ovClear').onclick = () => { overlayState = null; ovLayer.style.display = 'none'; toast('overlay removed'); };
+
+
+/* Format is a property of the file, not of the pipeline: pick the loader by extension so a maker
+   can bring what their tool exports — Blender gives glTF, ZBrush/Maya give FBX, sculpt apps give OBJ. */
+function pickLoader(url) {
+  const ext = String(url).split('.').pop().split('?')[0].toLowerCase();
+  if (ext === 'fbx') return new FBXLoader();
+  if (ext === 'obj') return new OBJLoader();
+  if (ext === 'usdz' || ext === 'usd') return new USDZLoader();
+  return loader; // glb / gltf
+}
+window.__pickLoader = pickLoader;
+
+
+if ($('importFile')) $('importFile').onchange = (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const ext = f.name.split('.').pop().toLowerCase();
+  if (!['glb','gltf','fbx','obj','usdz','usd'].includes(ext)) { toast('unsupported format: .' + ext); return; }
+  const url = URL.createObjectURL(f);
+  addObject(url, f.name.replace(/\.[^.]+$/, ''));
+  toast(f.name + ' imported · ' + (f.size / 1048576).toFixed(1) + ' MB');
+};
+
+const resize = () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+
+// ---------------------------------------------------------------- account
+// The browser key is the account here: no password, no session, nothing to leak server-side.
+let me = null;
+async function whoami() {
+  try { me = window.dreamballzAccount.current(); } catch (e) { me = null; }
+  renderAcct();
+  if (me) loadMine();
+}
+function shortDid(d) { return d ? d.slice(0, 18) + '…' : '—'; }
+function renderAcct() {
+  const host = $('acct');
+  if (me) {
+    host.innerHTML = `<span style="color:#58e6ff" title="${me.did || ''}">${me.name || 'maker'} · ${shortDid(me.did)}</span><button id="btnOut">sign out</button>`;
+    $('btnOut').onclick = () => { window.dreamballzAccount.signOut(); me = null; renderAcct(); $('mine').textContent = 'mint a key to see saved scenes'; };
+  } else {
+    host.innerHTML = `<input id="acctName" type="text" placeholder="your name" style="width:110px"><button id="btnIn">mint maker key</button>`;
+    $('btnIn').onclick = async () => {
+      const name = ($('acctName').value || 'maker').trim();
+      window.dreamballzAccount.save({ name, email: name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@local', roles: ['buyer'], createdAt: new Date().toISOString() });
+      me = await window.dreamballzAccount.becomeCreator(name);
+      if (me && me.did) $('makerDid').value = me.did;
+      renderAcct(); loadMine(); toast('key minted · ' + shortDid(me.did));
+    };
+  }
+}
+whoami();
+
+// ---------------------------------------------------------------- library
+async function loadLibrary() {
+  const r = await fetch('/api/esp/models');
+  const d = await r.json();
+  const host = $('library');
+  if (!d.models?.length) { host.textContent = 'no models hosted yet'; return; }
+  host.innerHTML = '';
+  for (const m of d.models) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `<span>+</span> <span>${m.name}</span> <span class="x" style="margin-left:auto" title="${m.cid || 'no cid'}">${m.cid ? m.cid.slice(0, 12) + '…' : (m.bytes < 1048576 ? (m.bytes / 1024).toFixed(0) + 'KB' : (m.bytes / 1048576).toFixed(1) + 'MB')}</span>`;
+    el.onclick = () => addObject(m.url, m.name);
+    host.appendChild(el);
+  }
+}
+
+// ---------------------------------------------------------------- scene objects
+const objects = []; // {id, name, url, obj, p:[x,y,z], r:[x,y,z], s:[x,y,z], over:{}, visible}
+let selected = null;
+let selectedPart = null;
+let matClipboard = null;   // { rec, mesh } — a single mesh inside the selected object
+let uid = 0;
+const loader = new GLTFLoader();
+
+function addObject(url, name) {
+  pickLoader(url).load(url, (gltf) => {
+    const inner = gltf.scene || gltf;
+    // normalise into a pivot so p/r/s mean the same thing for every asset
+    const pivot = new THREE.Group();
+    pivot.add(inner);
+    const box = new THREE.Box3().setFromObject(pivot);
+    const size = box.getSize(new THREE.Vector3());
+    const centre = box.getCenter(new THREE.Vector3());
+    const k = 1 / Math.max(size.x, size.y, size.z);
+    inner.scale.multiplyScalar(k);
+    inner.position.set(-centre.x * k, -centre.y * k, -centre.z * k);
+    rootGroup.add(pivot);
+    const rec = { id: 'o' + ++uid, name: name.replace(/\.glb$/, ''), url, obj: pivot, p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1], over: {}, visible: true };
+    objects.push(rec);
+    renderTree(); select(rec);
+    toast('added ' + rec.name);
+  }, undefined, () => toast('failed to load ' + name));
+}
+
+function applyTransform(rec) {
+  rec.obj.position.fromArray(rec.p);
+  rec.obj.rotation.set(rec.r[0], rec.r[1], rec.r[2]);
+  rec.obj.scale.fromArray(rec.s);
+  rec.obj.visible = rec.visible;
+}
+
+function select(rec) {
+  selectedPart = null;
+  selected = rec;
+  renderTree();
+  renderProps();
+}
+
+function selectPart(rec, mesh) {
+  selected = rec; selectedPart = { rec, mesh };
+  renderTree(); renderProps();
+}
+
+function renderTree() {
+  const host = $('tree');
+  host.innerHTML = '';
+  for (const rec of objects) {
+    const el = document.createElement('div');
+    el.className = 'item' + (rec === selected ? ' sel' : '');
+    el.innerHTML = `<span>${rec.visible ? '●' : '○'}</span><span>${rec.name}</span><span class="x">✕</span>`;
+    el.onclick = (e) => {
+      if (e.target.className === 'x') { rootGroup.remove(rec.obj); objects.splice(objects.indexOf(rec), 1); if (selected === rec) selected = null; renderTree(); renderProps(); return; }
+      if (e.target.textContent === '●' || e.target.textContent === '○') { rec.visible = !rec.visible; applyTransform(rec); renderTree(); return; }
+      select(rec);
+    };
+    host.appendChild(el);
+
+    // parts: the meshes inside the file. A 23-piece pendant is 23 selectable parts, not one blob.
+    const parts = [];
+    rec.obj.traverse((o) => { if (o.isMesh) parts.push(o); });
+    if (parts.length > 1) {
+      for (const mesh of parts) {
+        const row = document.createElement('div');
+        row.className = 'part' + (selectedPart && selectedPart.rec === rec && selectedPart.mesh === mesh ? ' sel' : '');
+        const tris = mesh.geometry && mesh.geometry.index ? mesh.geometry.index.count / 3
+                   : (mesh.geometry && mesh.geometry.attributes.position ? mesh.geometry.attributes.position.count / 3 : 0);
+        row.innerHTML = '<span class="dot">·</span><span>' + (mesh.name || '(unnamed part)') +
+          '</span><span class="x">' + Math.round(tris).toLocaleString('en-US') + ' tris</span>';
+        row.onclick = () => selectPart(rec, mesh);
+        host.appendChild(row);
+      }
+    }
+  }
+  if (!objects.length) host.innerHTML = '<div class="hint">add something from the library</div>';
+}
+
+function firstMaterial(obj) {
+  const mesh = [];
+  obj.traverse((o) => { if (o.isMesh) mesh.push(o); });
+  const m = mesh[0]?.material;
+  return Array.isArray(m) ? m[0] : m;
+}
+
+function renderProps() {
+  const host = $('objProps');
+  if (!selected) { host.innerHTML = '<span class="hint">select something</span>'; return; }
+  const m = firstMaterial(selected.obj);
+  const hex = m?.color ? '#' + m.color.getHexString() : '#ffffff';
+  host.innerHTML = `
+    <div class="field"><label>name</label><input id="oName" type="text" value="${selected.name}"></div>
+    <div class="field"><label>position</label><div class="tri">
+      ${[0,1,2].map(i=>`<input id="p${i}" type="number" step="0.05" value="${selected.p[i]}">`).join('')}</div></div>
+    <div class="field"><label>rotation (rad)</label><div class="tri">
+      ${[0,1,2].map(i=>`<input id="r${i}" type="number" step="0.05" value="${selected.r[i]}">`).join('')}</div></div>
+    <div class="field"><label>scale</label><div class="tri">
+      ${[0,1,2].map(i=>`<input id="s${i}" type="number" step="0.05" value="${selected.s[i]}">`).join('')}</div></div>
+    <div class="field"><label>color</label><input id="oColor" type="color" value="${hex}"></div>
+
+    <div class="stackhead"><span class="pr">1</span> base <span class="hint2">the metal itself — colour, metalness, roughness</span></div>
+    <div class="field"><label>presets</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button id="preGold" type="button" style="flex:1">18k gold</button>
+        <button id="preSilver" type="button" style="flex:1">sterling</button>
+        <button id="preBlack" type="button" style="flex:1">blackened</button>
+      </div>
+      <span class="help">Sets colour, metalness and roughness together, then you can nudge them.</span></div>
+    <div class="field"><label>roughness</label><input id="oRough" type="number" step="0.01" min="0" max="1" value="${m?.roughness ?? 1}">
+      <span class="help">0 = mirror, 1 = matte. Gold reads as gold near 0.25.</span></div>
+    <div class="field"><label>metalness</label><input id="oMetal" type="number" step="0.01" min="0" max="1" value="${m?.metalness ?? 0}">
+      <span class="help">1 for metal. A gemstone is 0.</span></div>
+    <div class="stackhead"><span class="pr">2</span> light <span class="hint2">what the surface emits or reflects</span></div>
+    <div class="field"><label>emissive colour</label><input id="oEmissive" type="color" value="${m?.emissive && m.emissive.getHexString ? '#' + m.emissive.getHexString() : '#000000'}">
+      <span class="help">Self-lit colour — the glow seen in dark renders. Black means no glow.</span></div>
+    <div class="field"><label>emissive strength</label><input id="oEmInt" type="number" step="0.1" min="0" max="20" value="${m?.emissiveIntensity ?? 1}">
+      <span class="help">Above 1 with bloom on turns the surface into light.</span></div>
+    <div class="field"><label>reflection strength</label><input id="oEnvInt" type="number" step="0.1" min="0" max="5" value="${m?.envMapIntensity ?? 1}">
+      <span class="help">How strongly the environment shows in this surface.</span></div>
+    <div class="stackhead"><span class="pr">3</span> surface <span class="hint2">coatings and transparency, applied after base</span></div>
+    <div class="field"><label>clearcoat</label><input id="oClear" type="number" step="0.05" min="0" max="1" value="${m?.clearcoat ?? 0}">
+      <span class="help">Lacquer over the metal. Only affects physical materials.</span></div>
+    <div class="field"><label>opacity</label><input id="oOpacity" type="number" step="0.05" min="0" max="1" value="${m?.opacity ?? 1}">
+      <span class="help">Below 1 for gemstones and glass.</span></div>
+    <div class="field" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button id="oCopy" type="button" style="flex:1">copy material</button>
+      <button id="oPaste" type="button" style="flex:1">paste to selection</button>
+    </div>
+    <div class="field" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button id="oHide" type="button" style="flex:1">hide</button>
+      <button id="oShowAll" type="button" style="flex:1">show all</button>
+    </div>
+    <div class="field"><button id="oReset">reset to source materials</button>
+      <span class="help">Drops every override on this object and restores what the GLB shipped with.</span></div>
+    <div class="field"><label>motion</label><select id="oAnim"><option value="">none</option><option value="spin">spin</option><option value="bob">bob</option><option value="pulse">pulse</option></select></div>`;
+
+  $('oName').oninput = (e) => { selected.name = e.target.value; renderTree(); };
+  [0,1,2].forEach((i) => {
+    $(`p${i}`).oninput = (e) => { selected.p[i] = Number(e.target.value); applyTransform(selected); };
+    $(`r${i}`).oninput = (e) => { selected.r[i] = Number(e.target.value); applyTransform(selected); };
+    $(`s${i}`).oninput = (e) => { selected.s[i] = Number(e.target.value); applyTransform(selected); };
+  });
+  $('oColor').oninput = (e) => {
+    overFor().color = e.target.value;
+    selected.obj.traverse((o) => { if (o.isMesh) { const mm = Array.isArray(o.material) ? o.material : [o.material]; mm.filter(Boolean).forEach((x) => x.color?.set(e.target.value)); } });
+  };
+  $('oRough').oninput = (e) => { overFor().rough = Number(e.target.value); selected.obj.traverse((o) => { if (o.isMesh) { const mm = Array.isArray(o.material) ? o.material : [o.material]; mm.filter(Boolean).forEach((x) => (x.roughness = Number(e.target.value))); } }); };
+  $('oMetal').oninput = (e) => { overFor().metal = Number(e.target.value); selected.obj.traverse((o) => { if (o.isMesh) { const mm = Array.isArray(o.material) ? o.material : [o.material]; mm.filter(Boolean).forEach((x) => (x.metalness = Number(e.target.value))); } }); };
+  const targets = selectedPart && selectedPart.mesh ? [selectedPart.mesh] : (() => {
+    const acc = []; selected.obj.traverse((o) => { if (o.isMesh) acc.push(o); }); return acc;
+  })();
+  const over = selectedPart ? ((selected.over.parts || {})[selectedPart.mesh.name] || {}) : selected.over;
+  const dirty = Object.keys(over).filter((k) => k !== 'parts' && over[k] != null);
+  const scope = selectedPart ? 'part · ' + (selectedPart.mesh.name || 'unnamed') : 'whole object · ' + selected.name;
+  const stack = document.getElementById('matScope');
+  if (stack) stack.innerHTML = '<span style="color:#58e6ff">' + scope + '</span> · ' +
+    (dirty.length ? '<span style="color:#c8a253">' + dirty.length + ' override' + (dirty.length === 1 ? '' : 's') + ': ' + dirty.join(', ') + '</span>'
+                  : '<span style="color:#4a5b7a">no overrides — showing source materials</span>');
+
+  const forEachMat = (fn) => targets.forEach((o) => {
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    list.filter(Boolean).forEach(fn);
+  });
+  if ($('oEmissive')) $('oEmissive').oninput = (e) => {
+    overFor().emissive = e.target.value;
+    forEachMat((x) => { if (x.emissive) x.emissive.set(e.target.value); });
+  };
+  if ($('oEmInt')) $('oEmInt').oninput = (e) => {
+    overFor().emInt = Number(e.target.value);
+    forEachMat((x) => { x.emissiveIntensity = Number(e.target.value); });
+  };
+  if ($('oEnvInt')) $('oEnvInt').oninput = (e) => {
+    overFor().envInt = Number(e.target.value);
+    forEachMat((x) => { x.envMapIntensity = Number(e.target.value); });
+  };
+  if ($('oClear')) $('oClear').oninput = (e) => {
+    overFor().clear = Number(e.target.value);
+    forEachMat((x) => { if ('clearcoat' in x) x.clearcoat = Number(e.target.value); });
+  };
+  if ($('oOpacity')) $('oOpacity').oninput = (e) => {
+    overFor().opacity = Number(e.target.value);
+    forEachMat((x) => { x.opacity = Number(e.target.value); x.transparent = Number(e.target.value) < 1; });
+  };
+  const overFor = () => {
+    if (!selectedPart) return selected.over;
+    selected.over.parts = selected.over.parts || {};
+    const key = selectedPart.mesh.name || 'part';
+    selected.over.parts[key] = selected.over.parts[key] || {};
+    return selected.over.parts[key];
+  };
+  const preset = (hex, metal, rough, label) => {
+    overFor().color = hex; overFor().metal = metal; overFor().rough = rough;
+    forEachMat((x) => {
+      if (x.color) x.color.set(hex);
+      x.metalness = metal; x.roughness = rough;
+    });
+    toast(label + ' applied to ' + selected.name);
+    renderProps && renderProps();
+  };
+  if ($('preGold')) $('preGold').onclick = () => preset('#d4a437', 1, 0.24, '18k gold');
+  if ($('preSilver')) $('preSilver').onclick = () => preset('#d8d8d8', 1, 0.18, 'sterling silver');
+  if ($('preBlack')) $('preBlack').onclick = () => preset('#2a2a2c', 1, 0.55, 'blackened steel');
+
+  // copy/paste is the whole point of part editing: dress one wing, paste onto the other
+  if ($('oCopy')) $('oCopy').onclick = () => {
+    const src = (selectedPart && selectedPart.mesh) || targets[0];
+    if (!src || !src.material) return toast('nothing to copy');
+    const m = Array.isArray(src.material) ? src.material[0] : src.material;
+    matClipboard = {
+      color: m.color ? '#' + m.color.getHexString() : null,
+      metal: m.metalness ?? null, rough: m.roughness ?? null,
+      emissive: m.emissive ? '#' + m.emissive.getHexString() : null,
+      emInt: m.emissiveIntensity ?? null, envInt: m.envMapIntensity ?? null,
+      clear: m.clearcoat ?? null, opacity: m.opacity ?? null
+    };
+    toast('copied material from ' + (src.name || 'part'));
+  };
+  if ($('oPaste')) $('oPaste').onclick = () => {
+    if (!matClipboard) return toast('copy a material first');
+    forEachMat((x) => {
+      if (matClipboard.color && x.color) x.color.set(matClipboard.color);
+      if (matClipboard.metal != null) x.metalness = matClipboard.metal;
+      if (matClipboard.rough != null) x.roughness = matClipboard.rough;
+      if (matClipboard.emissive && x.emissive) x.emissive.set(matClipboard.emissive);
+      if (matClipboard.emInt != null) x.emissiveIntensity = matClipboard.emInt;
+      if (matClipboard.envInt != null) x.envMapIntensity = matClipboard.envInt;
+      if (matClipboard.clear != null && 'clearcoat' in x) x.clearcoat = matClipboard.clear;
+      if (matClipboard.opacity != null) { x.opacity = matClipboard.opacity; x.transparent = matClipboard.opacity < 1; }
+    });
+    Object.assign(overFor(), matClipboard);
+    toast('material pasted');
+    renderProps();
+  };
+  if ($('oHide')) $('oHide').onclick = () => {
+    const list = (selectedPart && selectedPart.mesh) ? [selectedPart.mesh] : targets;
+    list.forEach((m) => { m.visible = false; });
+    toast('hidden');
+  };
+  if ($('oShowAll')) $('oShowAll').onclick = () => {
+    if (selected) selected.obj.traverse((o) => { o.visible = true; });
+    toast('all parts visible');
+  };
+
+  if ($('oReset')) $('oReset').onclick = () => {
+    selected.over = {};
+    loader.load(selected.url, (gltf) => {
+      const fresh = gltf.scene || gltf;
+      selected.obj.traverse((o) => {
+        if (!o.isMesh) return;
+        const target = Array.isArray(o.material) ? o.material[0] : o.material;
+        let found = null;
+        fresh.traverse((f) => { if (f.isMesh && f.name === o.name) found = f; });
+        if (found && target) {
+          const src = Array.isArray(found.material) ? found.material[0] : found.material;
+          if (src) target.copy(src);
+        }
+      });
+      toast('materials reset to the source file');
+    });
+  };
+  $('oAnim').onchange = (e) => { selected.over.anim = e.target.value ? { k: e.target.value, s: 1 } : null; };
+}
+
+// ---------------------------------------------------------------- world
+$('exposure').oninput = (e) => (renderer.toneMappingExposure = Number(e.target.value));
+$('fov').oninput = (e) => { camera.fov = Number(e.target.value); camera.updateProjectionMatrix(); };
+$('tone').onchange = (e) => (renderer.toneMapping = TONE[e.target.value] ?? THREE.ACESFilmicToneMapping);
+$('bloom').oninput = (e) => (bloom.strength = Number(e.target.value));
+$('threshold').oninput = (e) => (bloom.threshold = Number(e.target.value));
+$('rotate').oninput = (e) => { controls.autoRotateSpeed = Number(e.target.value); controls.autoRotate = Number(e.target.value) > 0; };
+
+// ---------------------------------------------------------------- save / load, dreamball format
+function document_() {
+  return {
+    format: 'dreamball/v1',
+    name: $('sceneName').value.trim() || 'untitled',
+    camera: {
+      fov: Number($('fov').value),
+      fisheye: { enabled: !!fishOn.checked, strength: Number(fishStrength.value), cylindrical: Number(fishCyl.value) }
+    },
+    piece: {
+      title: $('pieceTitle').value.trim(),
+      tagline: $('pieceLine').value.trim(),
+      description: $('pieceDesc').value.trim(),
+      weight_grams: Number($('pieceWeight').value) || null
+    },
+    tributaries: {
+      who: $('tWho').value.trim(), what: $('tWhat').value.trim(), when: $('tWhen').value,
+      why: $('tWhy').value.trim(), where: $('tWhere').value.trim(), how: $('tHow').value.trim()
+    },
+    credits: {
+      maker: $('makerDid').value || (me && me.did) || null,
+      collaborators: $('collab').value.split(',').map((x) => x.trim()).filter(Boolean),
+      links: $('pieceLinks').value.split(',').map((x) => x.trim()).filter(Boolean)
+    },
+    overlay: overlayState ? { name: overlayState.name, data_url: overlayState.dataUrl,
+      opacity: overlayState.opacity, size: overlayState.size, x: overlayState.x, y: overlayState.y } : null,
+    environment: envState ? { kind: envState.kind, name: envState.name, intensity: envState.intensity,
+      background: envState.background, data_url: envState.dataUrl } : null,
+    lights: {
+      key: Number(litKey.value), fill: Number(litFill.value),
+      rim: Number(litRim.value), ambient: Number(litAmb.value)
+    },
+    layers: {
+      scene: {
+        objects: objects.map((rec) => ({
+          id: rec.id,
+          kind: 'forgeobj',
+          prim: 'model',
+          name: rec.name,
+          media: { k: 'model', url: rec.url, name: rec.name + '.glb' },
+          p: rec.p.map(Number), r: rec.r.map(Number), s: rec.s.map(Number),
+          visible: rec.visible,
+          color: rec.over.color ?? null,
+          rough: rec.over.rough ?? null,
+          metal: rec.over.metal ?? null,
+          emissive: rec.over.emissive ?? null,
+          em_int: rec.over.emInt ?? null,
+          env_int: rec.over.envInt ?? null,
+          clearcoat: rec.over.clear ?? null,
+          opacity: rec.over.opacity ?? null,
+          parts: rec.over.parts || null,
+          anim: rec.over.anim ?? null
+        }))
+      },
+      world: {
+        exposure: renderer.toneMappingExposure,
+        fov: camera.fov,
+        tone: $('tone').value,
+        bloom: bloom.strength,
+        threshold: bloom.threshold,
+        rotateSpeed: controls.autoRotateSpeed
+      }
+    },
+    by: me ? me.name : 'anonymous'
+  };
+}
+
+$('btnSave').onclick = async () => {
+  if (!objects.length) { $('saveOut').innerHTML = '<span class="bad">nothing in the scene yet</span>'; return; }
+
+  // a piece without a name, a weight or six tributaries is not a piece — say exactly what is missing
+  const missing = [];
+  if (!$('pieceTitle').value.trim()) missing.push('title');
+  if (!(Number($('pieceWeight').value) > 0)) missing.push('weight in grams');
+  [['tWho','who'],['tWhat','what'],['tWhen','when'],['tWhy','why'],['tWhere','where'],['tHow','how']]
+    .forEach(([id, name]) => { if (!$(id).value.trim()) missing.push('tributary: ' + name); });
+  if (missing.length) {
+    $('saveOut').innerHTML = '<span class="bad">not saved — ' + missing.length + ' field' + (missing.length === 1 ? '' : 's') +
+      ' missing: ' + missing.join(', ') + '</span>';
+    missing.forEach((m) => {
+      const id = m === 'title' ? 'pieceTitle' : m === 'weight in grams' ? 'pieceWeight' : 't' + m.split(': ')[1].charAt(0).toUpperCase() + m.split(': ')[1].slice(1);
+      const el = $(id); if (el) { el.style.borderColor = '#d99a2b'; el.oninput = () => { el.style.borderColor = ''; }; }
+    });
+    return;
+  }
+  const doc = document_();
+  let proof = null;
+  try { if (me && window.dreamballzAccount.sign) proof = await window.dreamballzAccount.sign(doc); } catch (e) {}
+  const r = await fetch('/api/esp/scene', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ composition: doc, did: proof ? proof.did : null, sig: proof ? proof.signature : null }) });
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok) { $('saveOut').innerHTML = '<span class="bad">' + (d.error || d.message || 'save failed') + '</span>'; return; }
+  $('saveOut').innerHTML = `<span class="ok">saved ${d.id}</span> · <a href="/store/view.html?id=${d.id}" style="color:#58e6ff">customer view</a>` +
+    (proof ? ' · <span style="color:#7ec98a">signed by you</span>' : '');
+  // a saved scene is a fact about the inventory, so it belongs in the same chain as sales
+  try {
+    if (window.DreamballzESP) {
+      window.DreamballzESP.post({
+        event_type: 'SCENE_SAVED',
+        subject_id: d.id,
+        bucket: 'production',
+        amount_cents: 0,
+        actor: (me && me.did) || 'did:key:local-browser',
+        reason_code: 'COMPOSITION',
+        method: 'signature',
+        evidence: [{ type: 'scene', cid: d.id, hash: (proof && proof.signature) || d.id, issuer_did: (me && me.did) || 'did:key:local-browser' }]
+      });
+    }
+  } catch (e) {}
+  try { await navigator.clipboard.writeText(location.origin + '/store/view.html?id=' + d.id); toast('customer link copied'); } catch { toast(d.id); }
+  loadMine();
+};
+
+$('btnPublish').onclick = async () => {
+  const out = $('saveOut');
+  const missing = [];
+  if (!$('pieceTitle').value.trim()) missing.push('title');
+  if (!(Number($('pieceWeight').value) > 0)) missing.push('weight in grams');
+  if (!(Number($('piecePrice').value) > 0)) missing.push('price');
+  [['tWho','who'],['tWhat','what'],['tWhen','when'],['tWhy','why'],['tWhere','where'],['tHow','how']]
+    .forEach(([id, name]) => { if (!$(id).value.trim()) missing.push('tributary: ' + name); });
+  if (!objects.length) missing.push('at least one object in the scene');
+  if (missing.length) {
+    out.innerHTML = '<span class="bad">not published — missing: ' + missing.join(', ') + '</span>';
+    return;
+  }
+
+  // floor first: a price below metal is refused before it reaches the chain
+  try {
+    const f = await (await fetch('/api/esp/floor?weight_grams=' + Number($('pieceWeight').value))).json();
+    if (f.ok && Math.round(Number($('piecePrice').value) * 100) < f.floor_cents) {
+      out.innerHTML = '<span class="bad">not published — price $' + Number($('piecePrice').value).toFixed(2) +
+        ' is below the metal floor $' + (f.floor_cents / 100).toFixed(2) + ' for ' +
+        Number($('pieceWeight').value) + 'g at today’s spot</span>';
+      return;
+    }
+  } catch (e) { /* no spot gate reachable: the chain will refuse it anyway */ }
+
+  out.innerHTML = '<span class="hi">publishing…</span>';
+  const doc = document_();
+  const id = ($('pieceTitle').value || 'piece').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+  const sceneSave = await fetch('/api/esp/scene', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ composition: doc, did: (me && me.did) || null }) }).then((r) => r.json()).catch(() => ({}));
+
+  const acc = (window.dreamballzAccount && window.dreamballzAccount.current()) || null;
+  const listing = {
+    id, name: $('pieceTitle').value.trim(), title: $('pieceTitle').value.trim(),
+    price: Number($('piecePrice').value), currency: 'USD',
+    category: $('pieceCat').value.trim() || 'Handmade Pendant',
+    description: $('pieceDesc').value.trim() || $('pieceLine').value.trim(),
+    tagline: $('pieceLine').value.trim(),
+    media: { k: 'model', url: (objects[0] && objects[0].url) || null, name: (objects[0] && objects[0].name) + '.glb' },
+    weight_grams: Number($('pieceWeight').value),
+    tributaries: doc.tributaries, credits: doc.credits,
+    scene: sceneSave && sceneSave.id ? sceneSave.id : null,
+    owner: acc ? acc.id || acc.email : null,
+    creatorHandle: acc ? acc.handle || acc.name : 'maker',
+    signedAt: new Date().toISOString()
+  };
+  try {
+    if (window.dreamballzAccount && acc) listing.signature = await window.dreamballzAccount.sign(listing);
+  } catch (e) {}
+
+  const KEY = 'epinoia_custom_products_v3';
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { list = []; }
+  const i = list.findIndex((x) => x && x.id === id);
+  if (i >= 0) list[i] = listing; else list.push(listing);
+  localStorage.setItem(KEY, JSON.stringify(list));
+
+  let esp = null;
+  try {
+    esp = await (window.DreamballzESP || {}).post({
+      event_type: 'LISTING_PUBLISHED', subject_id: id, bucket: 'production',
+      amount_cents: Math.round(listing.price * 100),
+      actor: (acc && acc.did) || 'did:key:local-browser', reason_code: 'LISTING', method: 'signature',
+      evidence: [{ type: 'listing_manifest', cid: id, hash: (listing.signature && listing.signature.digest) || id,
+                   issuer_did: (acc && acc.did) || 'did:key:local-browser' }]
+    });
+  } catch (e) {}
+
+  out.innerHTML = '<span class="ok">published ' + id + '</span> · <a href="/store/product.html?id=' + id + '" style="color:#58e6ff">view listing</a>' +
+    (esp && esp.ok ? ' · <span class="ok">on the chain</span>' : ' · <span class="bad">chain refused' + (esp && esp.error ? ': ' + esp.error : '') + '</span>');
+};
+
+$('btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(document_(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = ($('sceneName').value || 'scene') + '.dreamball.json'; a.click();
+};
+
+async function loadMine() {
+  if (!me) return;
+  const r = await fetch('/api/esp/scene');
+  const d = await r.json().catch(() => ({}));
+  const host = $('mine');
+  if (!d.scenes?.length) { host.textContent = 'nothing saved yet'; return; }
+  host.innerHTML = '';
+  for (const c of d.scenes.slice(0, 12)) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `<span>${c.name || c.id}</span><span class="x" title="${c.did || 'unsigned'}">${String(c.saved_at || '').slice(5, 16)}</span>`;
+    el.onclick = () => openScene(c.id);
+    host.appendChild(el);
+  }
+}
+
+async function openScene(id) {
+  const r = await fetch('/api/esp/scene?id=' + id);
+  if (!r.ok) return toast('could not load');
+  const { scene } = await r.json();
+  const composition = scene.composition;
+  // clear
+  for (const rec of objects) rootGroup.remove(rec.obj);
+  objects.length = 0; selected = null; renderTree();
+  $('sceneName').value = composition.name || 'untitled';
+  const cam = composition.camera || {};
+  if (cam.fisheye) {
+    fishOn.checked = !!cam.fisheye.enabled;
+    if (cam.fisheye.strength != null) fishStrength.value = cam.fisheye.strength;
+    if (cam.fisheye.cylindrical != null) fishCyl.value = cam.fisheye.cylindrical;
+    applyFisheye();
+  }
+  const P = composition.piece || {};
+  if (P.title) $('pieceTitle').value = P.title;
+  if (P.tagline) $('pieceLine').value = P.tagline;
+  if (P.description) $('pieceDesc').value = P.description;
+  if (P.weight_grams) $('pieceWeight').value = P.weight_grams;
+  const T = composition.tributaries || {};
+  [['tWho','who'],['tWhat','what'],['tWhen','when'],['tWhy','why'],['tWhere','where'],['tHow','how']]
+    .forEach(([id,k]) => { if (T[k]) $(id).value = T[k]; });
+  const C = composition.credits || {};
+  if (C.maker) $('makerDid').value = C.maker;
+  if (C.collaborators) $('collab').value = C.collaborators.join(', ');
+  if (C.links) $('pieceLinks').value = C.links.join(', ');
+  const O = composition.overlay;
+  if (O && O.data_url) {
+    overlayState = { dataUrl: O.data_url, name: O.name, opacity: O.opacity ?? 0.85,
+                     size: O.size ?? 34, x: O.x ?? 78, y: O.y ?? 24 };
+    $('ovOpacity').value = overlayState.opacity; $('ovSize').value = overlayState.size;
+    $('ovX').value = overlayState.x; $('ovY').value = overlayState.y;
+    applyOverlay();
+  }
+  const E = composition.environment;
+  if (E && E.data_url) {
+    // rebuild straight from the stored data url — applyEnvironment expects a File, not a record
+    const tex = await new Promise((res, rej) => (E.kind === 'hdri' ? new RGBELoader() : new THREE.TextureLoader())
+      .load(E.data_url, res, undefined, rej));
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    if (E.kind !== 'hdri') tex.colorSpace = THREE.SRGBColorSpace;
+    scene.environment = tex;
+    scene.environmentIntensity = E.intensity ?? 0.5;
+    bgOn.checked = E.background !== false;
+    scene.background = bgOn.checked ? tex : null;
+    envState = { kind: E.kind, name: E.name, dataUrl: E.data_url, embedded: true, intensity: E.intensity ?? 0.5, background: bgOn.checked };
+    envNote.textContent = E.name + ' · restored from the scene';
+  }
+  const L = composition.lights || {};
+  if (L.key != null) litKey.value = L.key;
+  if (L.fill != null) litFill.value = L.fill;
+  if (L.rim != null) litRim.value = L.rim;
+  if (L.ambient != null) litAmb.value = L.ambient;
+  applyLights();
+  const w = composition.layers?.world || {};
+  if (w.exposure) { $('exposure').value = w.exposure; $('exposure').dispatchEvent(new Event('input')); }
+  if (w.fov) { $('fov').value = w.fov; $('fov').dispatchEvent(new Event('input')); }
+  if (w.tone) { $('tone').value = w.tone; $('tone').dispatchEvent(new Event('change')); }
+  if (w.bloom != null) { $('bloom').value = w.bloom; $('bloom').dispatchEvent(new Event('input')); }
+  if (w.threshold != null) { $('threshold').value = w.threshold; $('threshold').dispatchEvent(new Event('input')); }
+  for (const o of composition.layers?.scene?.objects || []) {
+    await new Promise((res) => {
+      loader.load(o.media?.url, (gltf) => {
+        const inner = gltf.scene || gltf;
+        const pivot = new THREE.Group(); pivot.add(inner);
+        const box = new THREE.Box3().setFromObject(pivot);
+        const size = box.getSize(new THREE.Vector3());
+        const centre = box.getCenter(new THREE.Vector3());
+        const k = 1 / Math.max(size.x, size.y, size.z);
+        inner.scale.multiplyScalar(k);
+        inner.position.set(-centre.x * k, -centre.y * k, -centre.z * k);
+        pivot.position.fromArray(o.p || [0, 0, 0]);
+        pivot.rotation.set(...(o.r || [0, 0, 0]));
+        pivot.scale.fromArray(o.s || [1, 1, 1]);
+        pivot.visible = o.visible !== false;
+        rootGroup.add(pivot);
+        objects.push({ id: o.id || 'o' + ++uid, name: o.name || 'object', url: o.media?.url, obj: pivot,
+          p: o.p || [0, 0, 0], r: o.r || [0, 0, 0], s: o.s || [1, 1, 1],
+          over: { color: o.color, rough: o.rough, metal: o.metal, anim: o.anim }, visible: o.visible !== false });
+        res();
+      }, undefined, () => res());
+    });
+  }
+  renderTree();
+  toast('loaded ' + (composition.name || id));
+}
+
+// ---------------------------------------------------------------- loop
+const clock = new THREE.Clock();
+function tick() {
+  const t = clock.getElapsedTime();
+  for (const rec of objects) {
+    const a = rec.over.anim;
+    if (!a?.k) continue;
+    if (a.k === 'spin') rec.obj.rotation.y = t * (a.s ?? 1);
+    else if (a.k === 'bob') rec.obj.position.y = (rec.p[1] || 0) + Math.sin(t * (a.s ?? 1) * 2) * 0.08;
+  }
+  controls.update();
+  composer.render();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+loadLibrary();
+</script>
+</body>
+</html>
+
+/* Per-part overrides are saved under over.parts[meshName]. Re-apply them after a scene loads,
+   otherwise the scope line claims "3 overrides" while the viewport shows source materials. */
+async function applyPartOverrides(id) {
+  try {
+    const r = await fetch('/api/esp/scene?id=' + encodeURIComponent(id));
+    if (!r.ok) return;
+    const rec = await r.json();
+    const comp = rec.scene ? rec.scene.composition : rec.composition;
+    let applied = 0;
+    for (const o of (comp && comp.layers && comp.layers.scene && comp.layers.scene.objects) || []) {
+      if (!o.parts) continue;
+      const target = objects.find((x) => x.id === o.id) || objects.find((x) => x.name === o.name);
+      if (!target) continue;
+      target.over.parts = o.parts;
+      target.obj.traverse((m) => {
+        if (!m.isMesh) return;
+        const pr = o.parts[m.name];
+        if (!pr) return;
+        const list = Array.isArray(m.material) ? m.material : [m.material];
+        list.filter(Boolean).forEach((x) => {
+          if (pr.color && x.color) x.color.set(pr.color);
+          if (pr.metal != null) x.metalness = pr.metal;
+          if (pr.rough != null) x.roughness = pr.rough;
+          if (pr.emissive && x.emissive) x.emissive.set(pr.emissive);
+          if (pr.emInt != null) x.emissiveIntensity = pr.emInt;
+          if (pr.envInt != null) x.envMapIntensity = pr.envInt;
+          if (pr.clear != null && 'clearcoat' in x) x.clearcoat = pr.clear;
+          if (pr.opacity != null) { x.opacity = pr.opacity; x.transparent = pr.opacity < 1; }
+        });
+        applied++;
+      });
+    }
+    if (applied) toast(applied + ' part override(s) restored');
+    renderTree(); renderProps();
+  } catch (e) { /* a scene that will not re-apply must not stop the rest of the load */ }
+}
+
+/* wrap the loader once, at the end of the module, so every open path gets the same treatment */
+const _openScene = openScene;
+openScene = async function (id) { await _openScene(id); await applyPartOverrides(id); };
